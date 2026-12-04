@@ -148,7 +148,7 @@ test('attachments are served only from the store, by a stored name', async () =>
 })
 
 test('subscriptions must be public HTTPS endpoints', () => {
-  const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }
+  const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' } // gitleaks:allow
   assert.equal(checkSubscription({ endpoint: 'https://web.push.apple.com/abc', keys }).endpoint, 'https://web.push.apple.com/abc')
   for (const endpoint of ['http://push.example/x', 'https://127.0.0.1/x', 'https://10.0.0.5/x', 'https://[::1]/x', 'https://printer.local/x', 'https://user:pw@push.example/x']) {
     assert.ok(checkSubscription({ endpoint, keys }) instanceof Error, endpoint)
