@@ -8,7 +8,6 @@ import { apply } from '../index.js'
 
 const watchHandles = () => process.getActiveResourcesInfo().filter(kind => kind === 'FSEventWrap').length
 
-// Cordis 4 has no 'dispose' event: a listener on it never runs. Only effects are torn down.
 function fakeContext() {
   const disposers = []
   const routes = []

@@ -17,6 +17,7 @@ A DeepSeek Harness (DSH) plugin: a per-person notification inbox read from JSON-
 - Access is checked on the server for every route; hiding in the browser is never the control.
 - No runtime dependencies beyond `@deepseek-ai/schemastery` and `@soffits/dsh-plugin-sdk/host` (code shared with the other plugins goes there, not copied here); Web Push stays on node:crypto (tested against the RFC 8291 vector).
 - Nothing about any particular home, person or deployment in code, docs, tests or commits.
+- No comments in code. Names and structure explain it; keep one only when the code cannot be understood without it, or a file header must carry it (licence, tool directive, shebang). Never add a comment that restates a line, narrates a change or describes the setup.
 
 ## Checks
 

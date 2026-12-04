@@ -1,21 +1,3 @@
-/**
- * The inbox API. Exact Fetch routes under DSH's `/api`, so DSH admits the
- * browser first and a `requestIdentity` provider sees the request; every
- * answer is decided here, per request, from who is asking.
- *
- *   GET  /api/notify-inbox/summary                   counts per group, unread, the summary line, the domain map
- *   GET  /api/notify-inbox/items?view=unread&keep=&before=&limit=
- *   GET  /api/notify-inbox/events                    text/event-stream: a notice whenever the caller's inbox changed
- *   POST /api/notify-inbox/read                      { ids: [...], read?: false } or { all: true }
- *   GET  /api/notify-inbox/file?id=&name=            a stored attachment
- *   GET  /api/notify-inbox/push/config               { publicKey }
- *   POST /api/notify-inbox/push/state                { endpoint } → { subscribed }
- *   POST /api/notify-inbox/push/subscribe            { subscription, label }
- *   POST /api/notify-inbox/push/unsubscribe          { endpoint }
- *   POST /api/notify-inbox/push/test
- *   GET  /api/notify-inbox/strings                   the page's words by language tag (locale/<tag>.json)
- *   GET  /api/notify-inbox/sw.js                     the service worker (scope /api/notify-inbox/)
- */
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { viewerOf } from '@soffits/dsh-plugin-sdk/host'
@@ -25,7 +7,6 @@ import { buildItems, countItems } from './view.js'
 export const PREFIX = '/api/notify-inbox'
 const MAX_BODY = 16 * 1024
 const PAGE = 50
-/** Most items a filtered view keeps on screen after they leave it (keys in `keep`). */
 const KEEP_MAX = 200
 const ITEM_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
 
@@ -55,22 +36,8 @@ async function body(request) {
   }
 }
 
-/**
- * @param {object} options
- * @param {ReturnType<import('./store.js').createStore>} options.store
- * @param {ReturnType<import('@soffits/dsh-plugin-sdk/host').createPeople>} options.people
- * @param {ReturnType<import('./push.js').createPush>} options.push
- * @param {() => object | undefined} options.identity - the requestIdentity service right now, if any
- * @param {string} options.serviceWorker - the service worker's source
- * @param {() => Promise<Record<string, Record<string, string>>>} [options.strings] - the page's words, complete per tag, read for each request
- * @param {ReturnType<import('./changes.js').createChanges>} options.changes
- * @param {ReturnType<import('@soffits/dsh-plugin-sdk/host').createEventStreams>} options.streams - the open event streams, ended when the plugin unloads
- * @param {Record<string, { icon: string, tone?: string }>} options.domains - the domain map (src/domains.js)
- * @param {number} options.summaryHours - how long a summary line is shown
- */
 export function createRoutes({ store, people, push, identity, serviceWorker, strings = async () => ({}), changes, streams, domains, summaryHours, quiet = [] }) {
   const hushed = new Set(quiet.map(person => String(person).trim().toLowerCase()))
-  /** Who is asking, as the inbox folders they may read; undefined with the response to send instead. */
   async function caller() {
     const viewer = await viewerOf(people, identity())
     if (viewer.unavailable) return { response: json(503, { error: NO_PROVIDER }) }
@@ -89,7 +56,6 @@ export function createRoutes({ store, people, push, identity, serviceWorker, str
     }
   }
 
-  /** The caller's items, folded and grouped as of now. */
   async function itemsOf(who) {
     const { items: records, bad } = await store.view(who.folders)
     return { items: buildItems(records, Date.now()), bad }
@@ -108,7 +74,6 @@ export function createRoutes({ store, people, push, identity, serviceWorker, str
     const limit = Math.min(Math.max(Number(params.get('limit')) || PAGE, 1), 200)
     let { items } = await itemsOf(who)
     if (params.get('view') === 'unread') {
-      // `keep` holds what the page already shows in this view, so those items stay put as they leave it.
       const keep = new Set((params.get('keep') ?? '').split(',').filter(key => ITEM_KEY.test(key)).slice(0, KEEP_MAX))
       items = items.filter(item => !item.read || keep.has(item.key))
     }
@@ -121,7 +86,6 @@ export function createRoutes({ store, people, push, identity, serviceWorker, str
     return json(200, { items: page, more: items.length > limit })
   })
 
-  /** A notice whenever the caller's inbox changed; ends when the page goes. */
   const events = handle(async (request, who) => {
     const mine = who.mode === 'owner' ? undefined : person => who.folders.includes(person)
     return streams.respond(request, ({ send }) => changes.listen(() => send({ type: 'change', at: new Date().toISOString() }), mine))
@@ -182,7 +146,6 @@ export function createRoutes({ store, people, push, identity, serviceWorker, str
   })
   const pushTest = ownInbox(async (request, who) => json(200, await push.test(who.person, await body(request))))
 
-  // Read for each request and never cached: an update in place brings new words with no stale copy anywhere.
   const words = async () => json(200, { tables: await strings() }, { 'cache-control': 'no-store' })
 
   const worker = async () => new Response(serviceWorker, {

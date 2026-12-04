@@ -1,12 +1,3 @@
-/**
- * The icon (and optionally the colour) each domain is drawn with. Records
- * already carry a `domain` (mail, money, home...); these defaults cover the
- * common ones and the `domains` setting adds or replaces entries. Icons are
- * Lucide names drawn by @soffits/dsh-plugin-sdk. A domain names no colour by
- * default: an item's colour says what it needs (its group), so a page of
- * notifications isn't a rainbow; set `tone` only for a domain that should
- * stand out wherever it shows.
- */
 export const TONES = ['ok', 'warn', 'bad', 'accent', 'violet', 'muted']
 
 export const DEFAULT_DOMAINS = {
@@ -37,7 +28,6 @@ export const DEFAULT_DOMAINS = {
   test: { icon: 'terminal' },
 }
 
-/** The defaults with the configured entries on top; entries with an unknown tone keep only their icon. */
 export function domainMap(configured = {}) {
   const out = { ...DEFAULT_DOMAINS }
   for (const [name, entry] of Object.entries(configured)) {

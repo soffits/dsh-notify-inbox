@@ -4,14 +4,13 @@ import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 
 import { createServer } from 'node:http'
 import { b64url, encrypt, generateVapidKeys, loadVapidKeys, sendPush, vapidAuthorization } from '../src/webpush.js'
 
-// RFC 8291, Section 5 and Appendix A.
 const RFC = {
   plaintext: 'When I grow up, I want to be a watermelon',
   asPrivate: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
   uaPublic: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
   uaPrivate: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94',
   salt: 'DGv6ra1nlYgDCS1FRnbzlw',
-  auth: 'BTBZMqHH6r4Tts7J_aSIgg', // gitleaks:allow (RFC 8291 test vector)
+  auth: 'BTBZMqHH6r4Tts7J_aSIgg',
   result: 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
 }
 
@@ -20,7 +19,6 @@ test('encryption matches the RFC 8291 example byte for byte', () => {
   assert.equal(b64url.encode(body), RFC.result)
 })
 
-/** What a browser does with a push body: the receiving side of RFC 8291. */
 function decrypt(body, uaPrivate, auth) {
   const salt = body.subarray(0, 16)
   const idlen = body[20]

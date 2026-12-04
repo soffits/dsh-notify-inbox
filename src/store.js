@@ -1,17 +1,3 @@
-/**
- * The inbox store: what the notification router files, and the read marks
- * this plugin keeps beside it.
- *
- *   <dataDir>/<person>/inbox.jsonl      one record per line; written by the router only
- *   <dataDir>/<person>/files/<id>/<name> attachments the router copied in
- *   <dataDir>/<person>/read.json        read marks; written by this plugin only
- *   <dataDir>/<person>/summary.json     the line shown above the items; written by the router's side
- *
- * Records are re-read incrementally: only the bytes appended since the last
- * look are parsed, and the whole file again when it shrank or was replaced
- * (someone removed a test entry). A line that isn't a valid record is skipped
- * and counted, never fatal.
- */
 import { open, readFile, readdir, rename, stat, writeFile, mkdir } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -24,7 +10,6 @@ const SUMMARY = 'summary.json'
 
 const text = value => (typeof value === 'string' ? value : '')
 const list = value => (Array.isArray(value) ? value : [])
-/** Text a person reads: a string, or a map from language tag to text (the page picks the language). */
 const words = value => (typeof value === 'string' ? value : value !== null && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(v => typeof v === 'string') ? value : '')
 
 export const GROUPS = ['urgent', 'live', 'handled', 'info']
@@ -35,7 +20,6 @@ const isoTime = value => {
   return Number.isNaN(at) ? undefined : new Date(at).toISOString()
 }
 
-/** `live` as `{ until?, progress?: { from, to } }`, or null. */
 function liveOf(raw) {
   if (raw === true) return {}
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
@@ -48,7 +32,6 @@ function liveOf(raw) {
   return out
 }
 
-/** `handled` as `{ text, at? }`, or null. */
 function handledOf(raw) {
   const value = typeof raw === 'string' ? { text: raw } : raw
   if (value === null || typeof value !== 'object' || Array.isArray(value) || text(value.text).trim() === '') return null
@@ -56,11 +39,6 @@ function handledOf(raw) {
   return at === undefined ? { text: value.text.trim() } : { text: value.text.trim(), at }
 }
 
-/**
- * The group a record belongs in. A writer usually says (`attention`); for a record that doesn't,
- * (or names a group this inbox doesn't have), the same default the router documents: handled, then
- * live, then urgent for an interrupt, else info.
- */
 export function attentionOf(record) {
   if (GROUPS.includes(record.attention)) return record.attention
   if (record.handled !== null) return 'handled'
@@ -69,7 +47,6 @@ export function attentionOf(record) {
   return 'info'
 }
 
-/** A record as the page gets it, or undefined when the line is not one. */
 export function normalize(raw, person) {
   if (typeof raw !== 'object' || raw === null || !RECORD_ID_PATTERN.test(text(raw.id))) return undefined
   const time = Date.parse(text(raw.time))
@@ -111,10 +88,6 @@ export function normalize(raw, person) {
   return record
 }
 
-/**
- * Complete lines in `chunk`, parsed; the unfinished tail (a write in progress) is left for next time.
- * Lines with a `type` are status lines an older writer appended, not records; they are skipped.
- */
 export function parseLines(chunk, person) {
   const end = chunk.lastIndexOf(0x0a)
   if (end < 0) return { records: [], bad: 0, used: 0 }
@@ -152,7 +125,6 @@ export async function readFrom(path, offset) {
 
 const HEAD_BYTES = 256
 
-/** The first bytes of a file, as text (empty when it can't be read). */
 async function readHead(path, length) {
   try {
     const handle = await open(path, 'r')
@@ -174,7 +146,6 @@ async function atomicWrite(path, value) {
   await rename(tmp, path)
 }
 
-/** Runs tasks with the same key one after another; tasks with different keys don't wait for each other. */
 function keyedQueue() {
   const tails = new Map()
   return (key, task) => {
@@ -188,18 +159,13 @@ function keyedQueue() {
   }
 }
 
-/**
- * Read marks: everything up to `readBefore` (ISO time) is read, plus the ids in
- * `read`, except the ids in `unread` (marked unread again after the watermark
- * passed them).
- */
 export function isRead(marks, record) {
   if (marks.unread.includes(record.id)) return false
   return (marks.readBefore !== '' && record.time <= marks.readBefore) || marks.read.includes(record.id)
 }
 
 export function createStore(dataDir) {
-  const cache = new Map()      // person -> { ino, offset, records, bad }
+  const cache = new Map()
   const reading = keyedQueue()
   const writing = keyedQueue()
 
@@ -213,7 +179,6 @@ export function createStore(dataDir) {
     return entries.filter(entry => entry.isDirectory() && PERSON_PATTERN.test(entry.name)).map(entry => entry.name).sort()
   }
 
-  /** Every record of one person, oldest first. One read at a time per person, so a byte range is never parsed twice. */
   const records = person => reading(person, () => readRecords(person))
 
   async function readRecords(person) {
@@ -226,7 +191,6 @@ export function createStore(dataDir) {
       return { records: [], bad: 0 }
     }
     let entry = cache.get(person)
-    // A file rewritten in place (same inode, someone removed a line by hand) starts differently.
     const replaced = entry !== undefined && entry.head !== '' && (await readHead(path, entry.head.length)) !== entry.head
     if (entry === undefined || entry.ino !== info.ino || info.size < entry.offset || replaced) {
       entry = { ino: info.ino, offset: 0, head: '', records: [], bad: 0 }
@@ -257,10 +221,6 @@ export function createStore(dataDir) {
     await atomicWrite(join(dataDir, person, READ), value)
   }
 
-  /**
-   * Mark some records read or unread; ids that aren't this person's are ignored.
-   * Each list keeps only what the watermark doesn't already say.
-   */
   const setRead = (person, ids, value) => writing(person, () => writeRead(person, ids, value))
 
   async function writeRead(person, ids, value) {
@@ -280,7 +240,6 @@ export function createStore(dataDir) {
     await saveMarks(person, { readBefore: current.readBefore, read: [...read], unread: [...unread] })
   }
 
-  /** Mark everything up to the newest record read; the per-id lists drop what the watermark covers. */
   const markAllRead = person => writing(person, () => writeAllRead(person))
 
   async function writeAllRead(person) {
@@ -292,9 +251,6 @@ export function createStore(dataDir) {
     await saveMarks(person, { readBefore, read: current.read.filter(id => byId.has(id) && byId.get(id).time > readBefore), unread: [] })
   }
 
-  /**
-   * The records of these people, newest first, each with `read`.
-   */
   async function view(people) {
     const out = []
     let bad = 0
@@ -307,10 +263,6 @@ export function createStore(dataDir) {
     return { items: out, bad }
   }
 
-  /**
-   * The newest summary line of these people (`<person>/summary.json`, `{ text, at }`, written by
-   * whatever keeps the inbox), or null when there is none or it is older than `maxHours`.
-   */
   async function summaryLine(people, maxHours, now = Date.now()) {
     let best = null
     for (const person of people) {
@@ -328,7 +280,6 @@ export function createStore(dataDir) {
     return best
   }
 
-  /** Where a stored attachment lives, or undefined. */
   async function file(people, id, name) {
     if (!RECORD_ID_PATTERN.test(id) || typeof name !== 'string' || name === '' || name.includes('/') || name.includes('\\') || name.startsWith('.')) return undefined
     for (const person of people) {

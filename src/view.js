@@ -1,43 +1,25 @@
-/**
- * What the page lists: items, not records. Records of one person with the same
- * `thread` fold into one item, the newest on top and the older ones as its
- * history; a live thread's newest record simply replaces the item. Each item
- * gets the group it shows in now: its writer's, except that a live item whose
- * time is over is info.
- */
 import { createHash } from 'node:crypto'
 import { GROUPS } from './store.js'
 
-/** A live item without `until` stops being live this long after its last update. */
 export const LIVE_IDLE_MS = 6 * 60 * 60 * 1000
 const HISTORY_MAX = 20
 
-/** A stable key for an item: the record id, or a hash of person and thread (safe in a query string). */
 export function itemKey(record) {
   if (record.thread === '') return record.id
   return `t-${createHash('sha256').update(`${record.person}\n${record.thread}`).digest('hex').slice(0, 20)}`
 }
 
-/** Whether a record's live state still runs at `now` (ms). */
 export function liveNow(record, now) {
   if (record.live === null) return false
   const end = record.live.until !== undefined ? Date.parse(record.live.until) : Date.parse(record.time) + LIVE_IDLE_MS
   return now < end
 }
 
-/**
- * The group an item's newest record shows in at `now`, with `moved` saying why when it isn't the
- * writer's: 'ended' (a live item past its time).
- */
 export function groupOf(record, now) {
   if (record.attention === 'live' && !liveNow(record, now)) return { group: 'info', moved: 'ended' }
   return { group: record.attention, moved: null }
 }
 
-/**
- * Fold records (newest first, each with `read`) into items, newest first by the time of
- * each item's latest notification, whatever group it shows in.
- */
 export function buildItems(records, now) {
   const byKey = new Map()
   for (const record of records) {
@@ -55,7 +37,6 @@ export function buildItems(records, now) {
   return items.sort((a, b) => (a.time === b.time ? 0 : a.time < b.time ? 1 : -1))
 }
 
-/** How many items each group has, and how many are unread. */
 export function countItems(items) {
   const groups = Object.fromEntries(GROUPS.map(group => [group, 0]))
   let unread = 0

@@ -148,14 +148,13 @@ test('attachments are served only from the store, by a stored name', async () =>
 })
 
 test('subscriptions must be public HTTPS endpoints', () => {
-  const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' } // gitleaks:allow (RFC 8291 test vector)
+  const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }
   assert.equal(checkSubscription({ endpoint: 'https://web.push.apple.com/abc', keys }).endpoint, 'https://web.push.apple.com/abc')
   for (const endpoint of ['http://push.example/x', 'https://127.0.0.1/x', 'https://10.0.0.5/x', 'https://[::1]/x', 'https://printer.local/x', 'https://user:pw@push.example/x']) {
     assert.ok(checkSubscription({ endpoint, keys }) instanceof Error, endpoint)
   }
 })
 
-/** A browser's side: key pair and auth secret, and decrypting what arrives. */
 function browser() {
   const ecdh = createECDH('prime256v1')
   ecdh.generateKeys()
@@ -358,7 +357,6 @@ test('Unread lists only unread items in time order, and keeps what the page alre
   const keep = shown.map(item => item.key).join(',')
   assert.deepEqual((await call(`items?view=unread&keep=${keep}`)).body.items.map(item => item.id), ['a4', 'a2', 'a1'], 'a read item stays where it was until the view is left')
 })
-
 
 test('the inbox holds notices: a record about an ask is an ordinary item with no buttons, and an asks file beside it is not read', async () => {
   await file('ana',

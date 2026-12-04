@@ -1,8 +1,3 @@
-/*
- * Service worker of dsh-notify-inbox, served at /api/notify-inbox/sw.js with
- * the scope /api/notify-inbox/, so it controls no page of the app. It only
- * shows pushed notifications and opens the inbox when one is tapped.
- */
 const root = new URL('../../', self.location.href)
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -13,7 +8,6 @@ function payloadOf(event) {
     const value = event.data?.json()
     if (value && typeof value === 'object') return value
   } catch {
-    // An unreadable payload still shows something.
   }
   return { title: self.location.host, body: '' }
 }
@@ -41,7 +35,6 @@ self.addEventListener('notificationclick', event => {
     const url = new URL(event.notification.data?.url ?? './', root)
     if (url.origin === root.origin) target = url.href
   } catch {
-    // Keep the app root.
   }
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

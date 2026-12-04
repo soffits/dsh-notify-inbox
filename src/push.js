@@ -1,16 +1,3 @@
-/**
- * Web Push to each person's subscribed browsers.
- *
- *   <dataDir>/.push/subscriptions.json   [{ endpoint, keys, person, label, createdAt }]
- *   <dataDir>/.push/cursor.json          { <person>: { ino, offset } }: how far each inbox was pushed
- *   vapidFile (config)                   { publicKey, privateKey }, made on first start, mode 600
- *
- * A subscription belongs to the person who made it (`person`), or to the
- * owner of a single-owner DSH (`person: null`), who gets every person's
- * records. A fresh install starts its cursor at the end of each inbox, so it
- * never pushes old records; after a restart it pushes what arrived meanwhile,
- * and an inbox that first appears later is pushed from its first record.
- */
 import { chmod, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { isIP } from 'node:net'
@@ -36,7 +23,6 @@ async function writeJson(path, value, mode = 0o600) {
   await rename(tmp, path)
 }
 
-/** The stored VAPID keys, made on first use. The private key never leaves this function's result. */
 export async function vapidKeys(path) {
   let stored = await readJson(path, undefined)
   if (stored === undefined) {
@@ -63,7 +49,6 @@ function privateHost(hostname) {
   return false
 }
 
-/** A browser's subscription as sent by the page, checked, or an Error saying why not. */
 export function checkSubscription(value) {
   const endpoint = value?.endpoint
   if (typeof endpoint !== 'string' || endpoint.length > MAX_ENDPOINT) return new Error('No endpoint.')
@@ -82,7 +67,6 @@ export function checkSubscription(value) {
   return { endpoint: url.href, keys: { p256dh, auth } }
 }
 
-/** The notification a record becomes: what the push service carries (encrypted) and the service worker shows. */
 export function payloadOf(record) {
   const title = record.title || record.spoken.slice(0, 60) || record.text.slice(0, 60) || record.domain
   const body = record.spoken && record.spoken !== record.title ? record.spoken : record.text
@@ -95,15 +79,6 @@ export function payloadOf(record) {
   }
 }
 
-/**
- * @param {object} options
- * @param {string} options.dataDir
- * @param {string} options.vapidFile
- * @param {string} options.subject - mailto: or https: contact for push services
- * @param {() => boolean} options.perPerson - whether a person mapping is configured right now
- * @param {(message: string) => void} options.warn
- * @param {typeof fetch} [options.fetchImpl]
- */
 export function createPush({ dataDir, vapidFile, subject, perPerson, warn, fetchImpl = fetch }) {
   const subsPath = join(dataDir, '.push', 'subscriptions.json')
   const cursorPath = join(dataDir, '.push', 'cursor.json')
@@ -118,7 +93,6 @@ export function createPush({ dataDir, vapidFile, subject, perPerson, warn, fetch
 
   const subscriptions = async () => (await readJson(subsPath, [])).filter(sub => typeof sub?.endpoint === 'string')
 
-  /** Whether a subscription gets a person's records. */
   function reaches(sub, person) {
     if (sub.person === null || sub.person === undefined) return !perPerson()
     return sub.person === person
@@ -143,7 +117,6 @@ export function createPush({ dataDir, vapidFile, subject, perPerson, warn, fetch
     })
   }
 
-  /** Whether this browser (by endpoint) is subscribed for this person. */
   async function has(person, endpoint) {
     return (await subscriptions()).some(sub => sub.endpoint === endpoint && (sub.person ?? null) === (person ?? null))
   }
@@ -168,7 +141,6 @@ export function createPush({ dataDir, vapidFile, subject, perPerson, warn, fetch
     return { sent, removed: gone.length }
   }
 
-  /** Push a test, in the words the asking page sends, to the asking person's devices. */
   function test(person, { title, body }) {
     return serial(async () => {
       const subs = (await subscriptions()).filter(sub => (sub.person ?? null) === (person ?? null))
@@ -176,7 +148,6 @@ export function createPush({ dataDir, vapidFile, subject, perPerson, warn, fetch
     })
   }
 
-  /** Push what was appended to each person's inbox since the last scan. */
   function scan(people) {
     return serial(async () => {
       const stored = await readJson(cursorPath, undefined)

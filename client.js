@@ -1,21 +1,3 @@
-/*
- * Browser half of dsh-notify-inbox: the Inbox entry in the sidebar (with the
- * unread count), its page, turning Web Push on for this browser, and the two
- * buttons on each notification: chat about it, and read or unread.
- *
- * Plain JavaScript in DSH's Client module format (no build step). The page is
- * built from DSH's own controls (@deepseek-ai/dsh-client-ui-primitives, from
- * the page's module table), the shared pieces DSH doesn't have from
- * @soffits/dsh-plugin-sdk (ctx.uiKit) and the chat button from @soffits/dsh-plugin-sdk
- * (ctx.uiActions); the little CSS of its own is in docs/ui.md, with why.
- * Everything the page shows comes from the plugin's /api/notify-inbox routes,
- * which decide per request who is asking. A link with ?notify-inbox=<id>
- * opens the page on that notification. Counts follow the plugin's events
- * stream (the inbox files' own changes), never a timer.
- *
- * The inbox holds notices: what needs the person's answer lives in their own
- * list (a Todo) and is answered where they read it.
- */
 window.__ModuleLoader__.load({
   id: '@soffits/dsh-notify-inbox',
   factory(require) {
@@ -30,13 +12,10 @@ window.__ModuleLoader__.load({
     const LINK_PARAM = 'notify-inbox'
     const STYLE_ID = 'dsh-notify-inbox-style'
     const GROUPS = ['urgent', 'live', 'handled', 'info']
-    /** The colour an item's tile takes from what it needs, unless its domain names one. */
     const GROUP_TONE = { urgent: 'bad', live: 'accent', handled: 'ok', info: 'muted' }
     const GROUP_ICON = { urgent: 'triangle-alert', live: 'activity', handled: 'circle-check', info: 'info' }
     const api = path => new URL(`api/notify-inbox/${path}`, document.baseURI).href
 
-    // Only what DSH's components don't cover: the page frame and row layout mirror DSH's own pages
-    // (ui-schedule TaskManagerPage, plugin manager groups), since their CSS modules are private.
     const CSS = `
 .nib-page{display:flex;flex-direction:column;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-size:14px;line-height:1.6}
 .nib-page :focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
@@ -89,8 +68,6 @@ window.__ModuleLoader__.load({
 @media (width<=640px),(pointer:coarse){.nib-page button,.nib-page .ua-btn,.nib-page .ua-step{min-height:40px}.nib-page .nib-tools button,.nib-page .nib-mark{min-width:40px}.nib-filters button{padding-inline:14px}.nib-head{min-height:40px}}
 `
 
-    // ---- shared state: the counts and a version that bumps when anything changes ----
-
     const shared = { unread: 0, badge: 'count', version: 0, linked: null, ui: null, kit: null, summary: null }
     const listeners = new Set()
     const emit = () => { for (const listener of listeners) listener() }
@@ -121,24 +98,19 @@ window.__ModuleLoader__.load({
           emit()
         }
       } catch {
-        // Signed out or DSH restarting; the stream's next notice (or the page coming back) tries again.
       }
     }
     const changed = () => { lastSummary = ''; refreshSummary() }
 
     const absolute = (iso, t) => new Date(iso).toLocaleString(t('time.locale'), { dateStyle: 'medium', timeStyle: 'short' })
-    /** Text a person reads: a string, or a map from language tag to text. */
     const said = (value, t) => (typeof value === 'string' ? value : value?.[t('time.locale').split('-')[0]] ?? Object.values(value ?? {})[0] ?? '')
 
-    /** What the chat button attaches to the conversation: the notification as a card. */
     const aboutOf = item => ({
       source: OWNER,
       title: item.title || item.spoken || item.text,
       lines: [item.title && item.spoken !== item.title ? item.spoken : '', ...(item.text || '').split('\n'), ...item.links].filter(line => line && line !== item.title),
       context: { notification: item.id, time: item.time, lane: item.lane, domain: item.domain || undefined, thread: item.thread || undefined },
     })
-
-    // ---- one item ----
 
     function Item({ item, group, kit, ui, t, domains, open, onToggle, onMark }) {
       const wash = kit.useWash(item.id, item.key)
@@ -190,8 +162,6 @@ window.__ModuleLoader__.load({
           ` · ${absolute(item.time, t)}`))
     }
 
-    // ---- push on this device: items of the page's "more" menu ----
-
     const pushSupported = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window.PushManager === 'function' && typeof window.Notification === 'function'
     const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
     const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
@@ -210,7 +180,6 @@ window.__ModuleLoader__.load({
       return (await registration?.pushManager.getSubscription()) ?? null
     }
 
-    /** This browser's push state and the steps to change it. */
     function usePush(t) {
       const supported = pushSupported()
       const [state, setState] = useState(supported ? 'checking' : 'unsupported')
@@ -292,8 +261,6 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    // ---- the page ----
-
     function InboxPage({ translate: t }) {
       const kit = useShared(s => s.kit)
       if (kit === null) return h('div', { className: 'nib-page' }, h('p', { className: 'nib-empty' }, t('kitMissing')))
@@ -311,9 +278,6 @@ window.__ModuleLoader__.load({
       const [more, setMore] = useState(false)
       const [error, setError] = useState(null)
       const [open, setOpen] = useState(() => shared.linked)
-      // Unread keeps the items it showed as they turn read, so nothing moves under the person's finger;
-      // leaving the view (or tapping its filter again) lets them go. Both views are one list in time order,
-      // newest first, exactly as the server sends it.
       const shown = useRef(new Set())
       const [visit, setVisit] = useState(0)
       const stream = kit.useEventStream('api/notify-inbox/events', changed)
@@ -395,7 +359,6 @@ window.__ModuleLoader__.load({
             more && h('div', { className: 'nib-more' }, h(Button, { variant: 'outline', size: 'sm', onClick: () => load(true) }, t('loadMore'))))))
     }
 
-    /** The bell, from the kit's icons (DSH has none). */
     function BellGlyph({ size }) {
       const kit = useShared(s => s.kit)
       return kit === null ? null : h(kit.Icon, { name: 'bell', size })
@@ -414,7 +377,6 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        // The words come from the plugin's locale/<tag>.json files, served complete per tag.
         ctx.effect(() => {
           let disposers = []
           let live = true
@@ -435,7 +397,6 @@ window.__ModuleLoader__.load({
           return () => tag.remove()
         }, 'notify-inbox: styles')
 
-        // Shared pieces DSH doesn't have (tiles, time, live status, history): @soffits/dsh-plugin-sdk.
         ctx.inject(['uiKit'], scope => {
           scope.effect(() => {
             shared.kit = scope.uiKit
@@ -444,7 +405,6 @@ window.__ModuleLoader__.load({
           }, 'notify-inbox: kit')
         })
 
-        // The chat button, when @soffits/dsh-plugin-sdk is installed; without it only the read toggle shows.
         ctx.inject(['uiActions'], scope => {
           scope.effect(() => {
             shared.ui = scope.uiActions
@@ -468,8 +428,6 @@ window.__ModuleLoader__.load({
           label: () => t('panel'),
         }, SidebarIcon))
 
-        // The counts: read when the app shows, and again whenever the events stream says the inbox
-        // changed (the stream is open while the app is visible; EventSource reconnects by itself).
         ctx.effect(() => {
           let source = null
           const open = () => {
@@ -487,7 +445,6 @@ window.__ModuleLoader__.load({
           return () => { close(); document.removeEventListener('visibilitychange', onVisible) }
         }, 'notify-inbox: counts')
 
-        // ?notify-inbox=<id> (a tapped push, a shared link) opens the page on that notification.
         const openLinked = id => {
           shared.linked = id || null
           emit()
@@ -498,14 +455,11 @@ window.__ModuleLoader__.load({
               layout?.selectPanel(PANEL)
               if (layout) clearInterval(timer)
             } catch {
-              // The main slot entry is not registered yet.
             }
             if (++tries > 50) clearInterval(timer)
           }, 100)
         }
         ctx.effect(() => {
-          // A link to an item opens it, at page load and when another page of the app links here in place
-          // (it pushes the URL and fires popstate, as DSH's own links do).
           const followLink = () => {
             const params = new URLSearchParams(location.search)
             if (!params.has(LINK_PARAM)) return
@@ -522,7 +476,6 @@ window.__ModuleLoader__.load({
             try {
               openLinked(new URL(event.data.url, location.href).searchParams.get(LINK_PARAM))
             } catch {
-              // Not one of ours.
             }
           }
           navigator.serviceWorker?.addEventListener('message', onMessage)

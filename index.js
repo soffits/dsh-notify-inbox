@@ -1,13 +1,3 @@
-/**
- * DeepSeek Harness Host plugin: a notification inbox.
- *
- * A notification router outside DSH files each message as one JSON line per
- * person (`<dataDir>/<person>/inbox.jsonl`). This plugin shows each signed-in
- * person their own inbox with read and unread, sends Web Push to the browsers
- * they subscribed, and gives each notification a button to talk about it.
- * It holds no credentials but its own VAPID key and contacts nothing but the
- * push services the subscribed browsers chose.
- */
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -49,10 +39,6 @@ export const Config = z.object({
     .description('People (person ids) whose bell never shows a count: a soft dot says something is new, so their inbox invites rather than nags.'),
 })
 
-/**
- * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {{ dataDir: string, people: Record<string, string>, peopleFile: string, peopleKey: string, vapidFile: string, vapidSubject: string, domains: Record<string, { icon: string, tone?: string }>, summaryHours: number, quiet: string[] }} config
- */
 export function apply(ctx, config) {
   const logger = ctx.logger('notify-inbox')
   const home = homedir()
@@ -77,7 +63,6 @@ export function apply(ctx, config) {
   })
   const localeDir = fileURLToPath(new URL('./locale/', import.meta.url))
   const strings = () => readLocales(localeDir, { warn }).then(tables)
-  // New records are pushed when the inbox file changes; one scan at a time, and one more if a change came meanwhile.
   let scanning = null
   let again = false
   const scan = async () => {
