@@ -1,6 +1,6 @@
 {
   "name": "@soffits/dsh-notify-inbox",
-  "version": "0.13.5",
+  "version": "0.13.6",
   "description": "A notification inbox for DeepSeek Harness: each person sees their own notifications with read and unread, gets Web Push on their phone or browser, and can act on them.",
   "type": "module",
   "license": "MIT",
@@ -63,7 +63,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "^3.18.5"
