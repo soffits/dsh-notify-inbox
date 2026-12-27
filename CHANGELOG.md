@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- Runs on DSH 0.4 as well: `engines.dsh` now ends below 0.5 (it was `<0.4.0-0`). Checked on DSH 0.4.0-rc.1; 0.3 keeps working.
+
 ## 0.13.6
 
 - Runs on DSH 0.3 as well: `engines.dsh` is now `>=0.2.2-rc.1 <0.4.0-0` (it was `<0.3.0-0`, which made DSH 0.3 refuse the plugin). Checked on DSH 0.3.0-rc.1; nothing else changed, and 0.2.2 keeps working.
